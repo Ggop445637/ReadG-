@@ -18,7 +18,7 @@ button:hover:not(:disabled){background-color:#b79eff31;border-color:var(--accent
 button:disabled{opacity:.35;cursor:default}
 a:hover{color:var(--accent)}
 section{display:grid;grid-template-columns:clamp(240px,24vw,300px) 1fr;column-gap:clamp(32px,4vw,60px);padding:56px 0 48px}
-.cover{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:20px;grid-row:span 2;align-self:center;box-shadow:0 16px 40px #06031366,0 0 0 1px #ffffff42}
+.cover{width:100%;aspect-ratio:4743/7024;object-fit:contain;border-radius:20px;grid-row:span 2;align-self:center;box-shadow:0 16px 40px #06031366,0 0 0 1px #ffffff42}
 .intro{align-self:end}
 #meta{gap:12px;font-size:14px;color:var(--muted)}
 #meta b{font-weight:500;color:var(--text)}

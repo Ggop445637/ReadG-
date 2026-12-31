@@ -1,4 +1,5 @@
 """Run python prepare.py SOURCE with Pillow installed. SOURCE holds 1/, 2/, 3/ and cover.jpg."""
+from concurrent.futures import ThreadPoolExecutor
 import json
 import re
 import sys
@@ -23,7 +24,7 @@ def run(root):
     formats={'.jpg','.jpeg','.png','.webp','.avif'}
     cover,=[p for p in root.iterdir() if p.stem=='cover' and p.suffix.lower() in formats]
     chapters=[]
-    with tempfile.TemporaryDirectory(dir='.') as tmp:
+    with tempfile.TemporaryDirectory(dir='.') as tmp, ThreadPoolExecutor(3) as pool:
         tmp=Path(tmp)
         prepare(cover,tmp/'cover.webp',(1100,1700))
         for n in range(1,4):
@@ -31,12 +32,19 @@ def run(root):
             if not files:
                 raise ValueError(f'Chapter {n} has no images')
             pages=[]
+            wide=[]
+            jobs = [pool.submit(prepare,f,tmp/f'{n}-{i:03}.webp',(3600,2700))
+                    for i,f in enumerate(files,1)]
             for i,f in enumerate(files,1):
                 name=f'{n}-{i:03}.webp'
-                spread=prepare(f,tmp/name,(3600,2700))
+                spread=jobs[i-1].result()
+                if spread:
+                    wide.append(i-1)
                 print(n,i,f.name,'spread' if spread else '')
                 pages.append('chapters/'+name)
-            chapters.append(dict(pages=pages,name=f'{len(files)} стр.',date=''))
+            thumb=f'thumb-{n}.webp'
+            prepare(tmp/Path(pages[0]).name,tmp/thumb,(360,550))
+            chapters.append(dict(wide=wide,thumb='chapters/'+thumb,pages=pages,name=f'{len(files)} стр.',date=''))
         data=dict(cover='chapters/cover.webp',chapters=chapters)
         (tmp/'pages.js').write_text('Object.assign(manga,'+json.dumps(data,ensure_ascii=False)+')\n',encoding='utf8')
         Path('chapters').mkdir(exist_ok=True)

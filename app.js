@@ -48,10 +48,10 @@ function home(){
  if($('#read').disabled)$('#read').textContent='Главы готовятся'
  $('#order').innerHTML=icon('sort')+(newest?'Сначала новые':'Сначала старые')
  $('#rows').replaceChildren()
- chapters.forEach(({pages,name,date},i)=>{
+ chapters.forEach(({pages,name,date,thumb},i)=>{
   const row=document.createElement('button')
   row.className='row'
-  row.innerHTML='<img alt="" src="'+(pages[0]||cover)+'"><span>Глава '+(i+1)+'<em>'+name+'</em></span><time>'+date+'</time>'+icon('right')
+  row.innerHTML='<img alt="" src="'+(thumb||pages[0]||cover)+'"><span>Глава '+(i+1)+'<em>'+name+'</em></span><time>'+date+'</time>'+icon('right')
   if(!pages.length){
    row.disabled=true
    row.innerHTML='<span>Глава '+(i+1)+'<em>Готовится к загрузке</em></span>'
@@ -100,10 +100,18 @@ function controls(){
  $('#next').ariaLabel=end()?'Завершить чтение':'Далее'
 }
 const wide=img=>img.naturalWidth>img.naturalHeight
+// Anchor pairs to the first portrait after each full-width illustration.
+function groupStart(index,widePages){
+ if(widePages.includes(index))return index
+ const first=1+Math.max(-1,...widePages.filter(k=>k<index))
+ return index-(index-first)%2
+}
 async function show(i,j,d=0){
  const token=++sequence
  const pages=chapters[i].pages
- const paired=spread
+ const widePages=chapters[i].wide
+ if(spread&&widePages)j=groupStart(j,widePages)
+ const paired=spread&&!widePages?.includes(j)&&!widePages?.includes(j+1)
  c=i;p=j;count=paired&&j+1<pages.length?2:1
  clearTimeout(timer)
  loading.hidden=true
@@ -113,7 +121,7 @@ async function show(i,j,d=0){
  },140)
  stage.classList.remove('big')
  stage.scrollTo(0,0)
- const reverse=d<0&&paired&&j>0
+ const reverse=!widePages&&d<0&&paired&&j>0
  const other=reverse?j-1:j+1
  const first=load(pages[j])
  const second=paired&&pages[other]?load(pages[other]):null
@@ -123,7 +131,7 @@ async function show(i,j,d=0){
  if(token!==sequence)return
  clearTimeout(timer)
  loading.hidden=true
- if(!a){
+ if(!a||(second&&!wide(a)&&!b)){
   loading.textContent='Ошибка загрузки · Повторить'
   loading.onclick=()=>show(i,j,d)
   loading.hidden=false
@@ -149,7 +157,8 @@ async function show(i,j,d=0){
  saved=true
  try{localStorage.setItem(key,JSON.stringify(displayed))}catch{}
  controls()
- const keep=new Set(pages.slice(Math.max(0,p-(paired?2:1)),p+count+(paired?2:1)))
+ const buffer=spread?2:1
+ const keep=new Set(pages.slice(Math.max(0,p-buffer),p+count+buffer))
  if(p+count===pages.length&&chapters[c+1])keep.add(chapters[c+1].pages[0])
  for(const src of cache.keys())if(!keep.has(src))cache.delete(src)
  for(const src of keep)load(src)
