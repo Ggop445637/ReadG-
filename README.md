@@ -1,6 +1,6 @@
 # Резонный парень · ReadG
 
-Для разработки запустите `python -m http.server 3000` в корне проекта. Сайт использует index.html, style.css, manga.js, pages.js, app.js, art/ и подготовленный каталог chapters/.
+Для разработки запустите `python -m http.server 3000` в корне проекта. Сайт использует index.html, style.css, manga.js, pages.js, special.js, app.js, art/ и подготовленный каталог chapters/.
 
 ## Подготовка трёх глав
 

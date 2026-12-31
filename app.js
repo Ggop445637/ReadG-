@@ -42,8 +42,11 @@ try{
  const pos=JSON.parse(localStorage.getItem(key))
  if(pos && chapters[pos.c]?.pages[pos.p]){c=pos.c;p=pos.p;saved=true}
 }catch{}
+function chapterLabel(i){
+ return chapters[i].label || 'Глава '+(i+1)
+}
 function home(){
- $('#read').innerHTML=icon('book')+(saved?'Продолжить · Глава '+(c+1):'Начать читать')
+ $('#read').innerHTML=icon('book')+(saved?'Продолжить · '+chapterLabel(c):'Начать читать')
  $('#read').disabled=!chapters[c].pages.length
  if($('#read').disabled)$('#read').textContent='Главы готовятся'
  $('#order').innerHTML=icon('sort')+(newest?'Сначала новые':'Сначала старые')
@@ -51,17 +54,17 @@ function home(){
  chapters.forEach(({pages,name,date,thumb},i)=>{
   const row=document.createElement('button')
   row.className='row'
-  row.innerHTML='<img alt="" src="'+(thumb||pages[0]||cover)+'"><span>Глава '+(i+1)+'<em>'+name+'</em></span><time>'+date+'</time>'+icon('right')
+  row.innerHTML='<img alt="" src="'+(thumb||pages[0]||cover)+'"><span>'+chapterLabel(i)+'<em>'+name+'</em></span><time>'+date+'</time>'+icon('right')
   if(!pages.length){
    row.disabled=true
-   row.innerHTML='<span>Глава '+(i+1)+'<em>Готовится к загрузке</em></span>'
+   row.innerHTML='<span>'+chapterLabel(i)+'<em>Готовится к загрузке</em></span>'
   }else row.onclick=()=>openChapter(i,0)
   $('#rows')[newest?'prepend':'append'](row)
  })
 }
 home()
 $('#order').onclick=()=>{newest=!newest;home()}
-chapters.forEach(({name},i)=>select.add(new Option('Глава '+(i+1)+(name?' · '+name:''),i)))
+chapters.forEach(({name},i)=>select.add(new Option(chapterLabel(i)+(name?' · '+name:''),i)))
 $('#read').onclick=()=>openChapter(c,p)
 function openChapter(i,j){
  if(!dialog.open)dialog.showModal()
@@ -152,7 +155,7 @@ async function show(i,j,d=0,switching=false){
  const sheet=document.createElement('div')
  sheet.className='sheet'
  images.forEach((img,k)=>{
-  img.alt='Глава '+(i+1)+', страница '+(p+k+1)
+  img.alt=chapterLabel(i)+', страница '+(p+k+1)
   sheet.append(img)
  })
  paper.replaceChildren(sheet)
@@ -498,3 +501,13 @@ if(location.protocol==='file:' || location.hash==='#import'){
   }
  }
 }
+
+function openSpecial(){
+ const i=chapters.findIndex(ch=>ch.id==='special')
+ if(location.hash==='#special'&&i>=0){
+  openChapter(i,0)
+  history.replaceState(null,'',location.pathname+location.search)
+ }
+}
+window.addEventListener('hashchange',openSpecial)
+openSpecial()
