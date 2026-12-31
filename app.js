@@ -106,7 +106,8 @@ function groupStart(index,widePages){
  const first=1+Math.max(-1,...widePages.filter(k=>k<index))
  return index-(index-first)%2
 }
-async function show(i,j,d=0){
+async function show(i,j,d=0,switching=false){
+ const focus=j
  const token=++sequence
  const pages=chapters[i].pages
  const widePages=chapters[i].wide
@@ -120,8 +121,6 @@ async function show(i,j,d=0){
   loading.hidden=false
  },140)
  clearTimeout(tapTimer)
- finishFlip()
- resetZoom()
  const reverse=!widePages&&d<0&&paired&&j>0
  const other=reverse?j-1:j+1
  const first=load(pages[j])
@@ -143,18 +142,27 @@ async function show(i,j,d=0){
  const images=b&&!wide(b)?(reverse?[b,a]:[a,b]):[a]
  count=images.length
  if(reverse&&count===2)p--
+ finishFlip()
+ const old=paper.firstElementChild
+ const before=new Map()
+ if(switching&&old){
+  for(const img of old.children)before.set(img.src,img.getBoundingClientRect())
+ }
+ resetZoom()
  const sheet=document.createElement('div')
  sheet.className='sheet'
  images.forEach((img,k)=>{
   img.alt='Глава '+(i+1)+', страница '+(p+k+1)
   sheet.append(img)
  })
- finishFlip()
- const old=paper.firstElementChild
  paper.replaceChildren(sheet)
  fit(sheet)
- if(d&&old&&!reduced.matches)flip(old,sheet,d)
- displayed={c,p}
+ if(!reduced.matches){
+  if(d&&old)flip(old,sheet,d)
+  else if(images.some(img=>before.has(img.src)))rearrange(old,sheet,before)
+  else if(!old)sheet.animate([{opacity:0},{opacity:1}],{duration:240})
+ }
+ displayed={c,p,focus}
  saved=true
  try{localStorage.setItem(key,JSON.stringify(displayed))}catch{}
  controls()
@@ -180,7 +188,8 @@ mode.onclick=()=>{
  spread=!spread
  mode.setAttribute('aria-pressed',spread)
  try{localStorage.setItem('spread',spread)}catch{}
- show(c,p)
+ const same=displayed?.c===c&&displayed.p===p
+ show(c,same?displayed.focus:p,0,true)
 }
 $('#next').onclick=()=>turn(1)
 $('#prev').onclick=()=>turn(-1)
@@ -227,46 +236,95 @@ function fit(sheet){
  sheet.style.width=height*ratio+'px'
 }
 
-// Reflect the turning portion across x + slope*y = edge in sheet coordinates.
+// One cancellable timeline per transition. The final sheet stays mounted.
 let finishFlip=()=>{}
+function timeline(old,current,duration,direction=1){
+ const effects=[]
+ const play=(node,frames)=>{
+  effects.push(node.animate(frames,{
+   duration,fill:'both',direction:direction<0?'reverse':'normal',
+   easing:'cubic-bezier(.35,.07,.22,1)'
+  }))
+ }
+ finishFlip=()=>{
+  for(const effect of effects)effect.cancel()
+  old.remove()
+  current.style.overflow=''
+  finishFlip=()=>{}
+ }
+ return {play,start(){
+  const done=finishFlip
+  effects[0].onfinish=()=>{if(finishFlip===done)done()}
+ }}
+}
+
+// Move the same page between its measured single and paired positions.
+function rearrange(old,current,before){
+ const {play,start}=timeline(old,current,440)
+ current.style.overflow='visible'
+ const pages=[...current.children]
+ const shared=pages.find(img=>before.has(img.src))
+ const from=before.get(shared.src)
+ const to=shared.getBoundingClientRect()
+ const x=from.left+from.width/2-to.left-to.width/2
+ const y=from.top+from.height/2-to.top-to.height/2
+ play(shared,[{transform:'translate('+x+'px,'+y+'px) scale('+from.height/to.height+')'},{transform:'none'}])
+ const extra=pages.find(img=>img!==shared)
+ if(extra){
+  const side=extra===pages[0]?-1:1
+  play(extra,[{opacity:0,transform:'translateX('+side*18+'%) scale(.94)'},{opacity:1,transform:'none'}])
+ }else if(old.firstElementChild){
+  // The shared image moved into current. Keep the other one in its original slot.
+  const remaining=old.firstElementChild
+  const side=before.get(remaining.src).left<from.left?-1:1
+  old.style.justifyContent=side<0?'flex-start':'flex-end'
+  paper.prepend(old)
+  play(remaining,[{opacity:1,transform:'none'},{opacity:0,transform:'translateX('+side*18+'%) scale(.94)'}])
+ }
+ start()
+}
+
 function flip(old,current,direction){
  const leaf=direction>0?old:current
  const under=direction>0?current:old
  paper.append(under,leaf)
+ const {play,start}=timeline(old,current,620,direction)
+ const w=leaf.offsetWidth,h=leaf.offsetHeight
+ const dx=Math.max(0,(under.offsetWidth-w)/2)
+ const dy=Math.max(0,(under.offsetHeight-h)/2)
+ // Reveal the outer edges gradually when the incoming artwork is larger.
+ play(under,[
+  {clipPath:'inset('+dy+'px '+dx+'px)',opacity:.68},
+  {clipPath:'inset(0px 0px)',opacity:1}
+ ])
  const back=leaf.cloneNode(true)
  back.className='fold'
  back.setAttribute('aria-hidden','true')
+ const shade=document.createElement('span')
+ back.append(shade)
  paper.append(back)
- const w=leaf.offsetWidth,h=leaf.offsetHeight
- let frame
- finishFlip=()=>{
-  cancelAnimationFrame(frame)
-  back.remove()
-  old.remove()
-  current.style.clipPath=''
-  current.style.filter=''
-  finishFlip=()=>{}
- }
- const start=performance.now()
- function draw(now){
-  const u=clamp((now-start)/510,0,1)
-  const t=direction>0?u:1-u
-  const k=.16*Math.sin(Math.PI*t)*Math.min(1,w/h)
-  const edge=w*(1-t*t*(3-2*t))+k*h/2
+ // Precompute the reflected geometry so no layout reads or JS work run per frame.
+ const front=[],reverse=[],lighting=[]
+ for(let i=0;i<=60;i++){
+  const t=i/60
+  const k=.14*Math.sin(Math.PI*t)*Math.min(1,w/h)
+  const edge=w*(1-t)+k*h/2
   const top=edge+'px 0',bottom=(edge-k*h)+'px 100%'
-  leaf.style.clipPath='polygon(0 0,'+top+','+bottom+',0 100%)'
-  back.style.clipPath='polygon('+top+',100% 0,100% 100%,'+bottom+')'
   const f=2/(1+k*k)
-  back.style.transform='matrix('+[1-f,-f*k,-f*k,1-f*k*k,f*edge,f*k*edge]+')'
-  const angle=90+Math.atan(k)*180/Math.PI
-  const stop=edge/Math.sqrt(1+k*k)
-  back.style.setProperty('--shade-fold','linear-gradient('+angle+'deg,#0006 '+stop+'px,#fff9 '+(stop+24)+'px,#0002 '+(stop+100)+'px)')
-  back.style.opacity=clamp((1-t)*3,0,1)
-  under.style.filter='brightness('+(.72+.28*t)+')'
-  if(u<1)frame=requestAnimationFrame(draw)
-  else finishFlip()
+  front.push({clipPath:'polygon(0 0,'+top+','+bottom+',0 100%)'})
+  reverse.push({
+   clipPath:'polygon('+top+',100% 0,100% 100%,'+bottom+')',
+   transform:'matrix('+[1-f,-f*k,-f*k,1-f*k*k,f*edge,f*k*edge]+')',
+   opacity:clamp((1-t)*2.5,0,1)
+  })
+  lighting.push({transform:'translateX('+edge+'px) rotate('+Math.atan(k)+'rad)'})
  }
- draw(start)
+ play(leaf,front)
+ play(back,reverse)
+ play(shade,lighting)
+ const cleanup=finishFlip
+ finishFlip=()=>{back.remove();cleanup()}
+ start()
 }
 
 let scale=1,tx=0,ty=0,tapTimer
