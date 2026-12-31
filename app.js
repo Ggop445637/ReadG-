@@ -119,8 +119,9 @@ async function show(i,j,d=0){
   loading.textContent='Загрузка…'
   loading.hidden=false
  },140)
- stage.classList.remove('big')
- stage.scrollTo(0,0)
+ clearTimeout(tapTimer)
+ finishFlip()
+ resetZoom()
  const reverse=!widePages&&d<0&&paired&&j>0
  const other=reverse?j-1:j+1
  const first=load(pages[j])
@@ -148,20 +149,21 @@ async function show(i,j,d=0){
   img.alt='Глава '+(i+1)+', страница '+(p+k+1)
   sheet.append(img)
  })
+ finishFlip()
+ const old=paper.firstElementChild
  paper.replaceChildren(sheet)
- if(d&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-  sheet.animate([{transform:'translate3d('+d*5+'%,0,0)',opacity:.78},{transform:'translate3d(0,0,0)',opacity:1}],
-   {duration:185,easing:'cubic-bezier(.2,.7,.25,1)'})
- }
+ fit(sheet)
+ if(d&&old&&!reduced.matches)flip(old,sheet,d)
  displayed={c,p}
  saved=true
  try{localStorage.setItem(key,JSON.stringify(displayed))}catch{}
  controls()
- const buffer=spread?2:1
+ const buffer=2
  const keep=new Set(pages.slice(Math.max(0,p-buffer),p+count+buffer))
  if(p+count===pages.length&&chapters[c+1])keep.add(chapters[c+1].pages[0])
  for(const src of cache.keys())if(!keep.has(src))cache.delete(src)
  for(const src of keep)load(src)
+ warmChapter(token,pages,p+count+buffer)
 }
 function turn(d){
  if(d<0&&!c&&!p)return
@@ -184,6 +186,10 @@ $('#next').onclick=()=>turn(1)
 $('#prev').onclick=()=>turn(-1)
 $('#close').onclick=()=>dialog.close()
 dialog.onclose=()=>{
+ finishFlip()
+ resetZoom()
+ clearTimeout(tapTimer)
+ cache.clear()
  sequence++
  clearTimeout(timer)
  if(displayed){c=displayed.c;p=displayed.p}
@@ -192,25 +198,184 @@ dialog.onclose=()=>{
 }
 select.onchange=()=>show(select.selectedIndex,0)
 range.oninput=()=>show(c,+range.value-1)
-$('#zoom').onclick=()=>{
- if(stage.classList.toggle('big'))stage.scrollLeft=(stage.scrollWidth-stage.clientWidth)/2
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
+
+// Warm the HTTP cache one file at a time without retaining every decoded bitmap.
+const warmed=new Set()
+let background=Promise.resolve()
+function warmChapter(token,pages,start){
+ if(navigator.connection?.saveData)return
+ background=background.then(async()=>{
+  for(const src of pages.slice(start)){
+   if(token!==sequence||!dialog.open)return
+   if(cache.has(src)||warmed.has(src)||src.startsWith('blob:'))continue
+   const image=new Image()
+   image.fetchPriority='low'
+   await new Promise(resolve=>{
+    image.onload=()=>{warmed.add(src);resolve()}
+    image.onerror=resolve
+    image.src=src
+   })
+  }
+ })
 }
-dialog.onkeydown=e=>{
- if(!['ArrowLeft','ArrowRight'].includes(e.key)||e.target===select)return
+function fit(sheet){
+ const ratio=Array.from(sheet.children).reduce((sum,img)=>sum+img.naturalWidth/img.naturalHeight,0)
+ const height=Math.min(stage.clientHeight,stage.clientWidth/ratio)
+ sheet.style.height=height+'px'
+ sheet.style.width=height*ratio+'px'
+}
+
+// Reflect the turning portion across x + slope*y = edge in sheet coordinates.
+let finishFlip=()=>{}
+function flip(old,current,direction){
+ const leaf=direction>0?old:current
+ const under=direction>0?current:old
+ paper.append(under,leaf)
+ const back=leaf.cloneNode(true)
+ back.className='fold'
+ back.setAttribute('aria-hidden','true')
+ paper.append(back)
+ const w=leaf.offsetWidth,h=leaf.offsetHeight
+ let frame
+ finishFlip=()=>{
+  cancelAnimationFrame(frame)
+  back.remove()
+  old.remove()
+  current.style.clipPath=''
+  current.style.filter=''
+  finishFlip=()=>{}
+ }
+ const start=performance.now()
+ function draw(now){
+  const u=clamp((now-start)/510,0,1)
+  const t=direction>0?u:1-u
+  const k=.16*Math.sin(Math.PI*t)*Math.min(1,w/h)
+  const edge=w*(1-t*t*(3-2*t))+k*h/2
+  const top=edge+'px 0',bottom=(edge-k*h)+'px 100%'
+  leaf.style.clipPath='polygon(0 0,'+top+','+bottom+',0 100%)'
+  back.style.clipPath='polygon('+top+',100% 0,100% 100%,'+bottom+')'
+  const f=2/(1+k*k)
+  back.style.transform='matrix('+[1-f,-f*k,-f*k,1-f*k*k,f*edge,f*k*edge]+')'
+  const angle=90+Math.atan(k)*180/Math.PI
+  const stop=edge/Math.sqrt(1+k*k)
+  back.style.setProperty('--shade-fold','linear-gradient('+angle+'deg,#0006 '+stop+'px,#fff9 '+(stop+24)+'px,#0002 '+(stop+100)+'px)')
+  back.style.opacity=clamp((1-t)*3,0,1)
+  under.style.filter='brightness('+(.72+.28*t)+')'
+  if(u<1)frame=requestAnimationFrame(draw)
+  else finishFlip()
+ }
+ draw(start)
+}
+
+let scale=1,tx=0,ty=0,tapTimer
+const pointers=new Map()
+function renderZoom(){
+ const sheet=paper.firstElementChild
+ const bound=(size,viewport)=>Math.max(0,(size*scale-viewport)/2)
+ const x=bound(sheet?.offsetWidth||0,stage.clientWidth)
+ const y=bound(sheet?.offsetHeight||0,stage.clientHeight)
+ tx=clamp(tx,-x,x)
+ ty=clamp(ty,-y,y)
+ paper.style.transform='translate3d('+tx+'px,'+ty+'px,0) scale('+scale+')'
+ $('#zoom').textContent=Math.round(scale*100)+'%'
+ $('#minus').disabled=scale<=1
+ $('#plus').disabled=scale>=6
+ stage.classList.toggle('enlarged',scale>1)
+}
+function resetZoom(){
+ scale=1
+ tx=ty=0
+ pointers.clear()
+ renderZoom()
+}
+function zoomTo(value,x=0,y=0,dx=0,dy=0){
+ finishFlip()
+ clearTimeout(tapTimer)
+ const next=clamp(value,1,6)
+ tx=x-(x-dx-tx)*next/scale
+ ty=y-(y-dy-ty)*next/scale
+ scale=next
+ renderZoom()
+}
+function point(e){
+ const r=stage.getBoundingClientRect()
+ return {x:e.clientX-r.left-r.width/2,y:e.clientY-r.top-r.height/2}
+}
+$('#zoom').onclick=()=>zoomTo(1)
+$('#plus').onclick=()=>zoomTo(scale*1.25)
+$('#minus').onclick=()=>zoomTo(scale/1.25)
+stage.onwheel=e=>{
  e.preventDefault()
- turn(e.key==='ArrowRight'?1:-1)
+ const {x,y}=point(e)
+ zoomTo(scale*Math.exp(-e.deltaY*(e.deltaMode ? .04 : e.ctrlKey ? .012 : .002)),x,y)
 }
-let start
+new ResizeObserver(()=>{
+ if(!dialog.open)return
+ finishFlip()
+ if(paper.firstElementChild)fit(paper.firstElementChild)
+ renderZoom()
+}).observe(stage)
+dialog.onkeydown=e=>{
+ if(['+','=','-','0'].includes(e.key)){
+  e.preventDefault()
+  zoomTo(e.key==='0'?1:scale*(e.key==='-' ? .8 : 1.25))
+ }else if(['ArrowLeft','ArrowRight'].includes(e.key)&&e.target!==select){
+  e.preventDefault()
+  turn(e.key==='ArrowRight'?1:-1)
+ }
+}
+function gesture(){
+ const [a,b]=pointers.values()
+ if(!b)return {...a,distance:0}
+ return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,distance:Math.hypot(a.x-b.x,a.y-b.y)}
+}
+let origin,pinched,lastTap
 stage.onpointerdown=e=>{
- start=e.isPrimary&&!stage.classList.contains('big')?e.clientX:null
+ if(e.button!==0||e.target===loading)return
+ stage.setPointerCapture(e.pointerId)
+ pointers.set(e.pointerId,point(e))
+ if(pointers.size===1){
+  origin=point(e)
+  pinched=false
+ }else{
+  pinched=true
+  clearTimeout(tapTimer)
+  lastTap=null
+ }
 }
-stage.onpointercancel=()=>start=null
+stage.onpointermove=e=>{
+ if(!pointers.has(e.pointerId))return
+ const before=gesture()
+ pointers.set(e.pointerId,point(e))
+ const after=gesture()
+ if(scale>1||before.distance){
+  const factor=before.distance?after.distance/before.distance:1
+  zoomTo(scale*factor,after.x,after.y,after.x-before.x,after.y-before.y)
+ }
+}
+stage.onpointercancel=()=>pointers.clear()
 stage.onpointerup=e=>{
- if(start==null||window.visualViewport?.scale>1)return
- const dx=e.clientX-start
- start=null
- if(Math.abs(dx)>35)turn(dx<0?1:-1)
- else if(Math.abs(dx)<9)turn(e.clientX<innerWidth/2?-1:1)
+ if(!pointers.delete(e.pointerId)||pinched)return
+ const {x,y}=point(e)
+ const dx=x-origin.x,dy=y-origin.y
+ if(scale===1&&Math.abs(dx)>35&&Math.abs(dx)>Math.abs(dy)){
+  turn(dx<0?1:-1)
+  return
+ }
+ if(Math.hypot(dx,dy)>9)return
+ const now=performance.now()
+ if(lastTap&&now-lastTap.time<260&&Math.hypot(x-lastTap.x,y-lastTap.y)<36){
+  zoomTo(scale>1?1:2.5,x,y)
+  lastTap=null
+ }else{
+  lastTap={x,y,time:now}
+  if(scale===1){
+   clearTimeout(tapTimer)
+   tapTimer=setTimeout(()=>turn(x<0?-1:1),260)
+  }
+ }
 }
 
 // Local author preview. No file controls on the hosted site.

@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Резонный парень — ReadG</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
 <body>
 <header><nav>
 <strong><svg viewBox="0 0 36 32" fill="#80ede0"><path d="M1 7q8 0 16 6v18Q9 25 1 25zm34 0q-8 0-16 6v18q8-6 16-6zM6 2q6 0 12 5 6-5 12-5v3q-7 1-12 6Q13 6 6 5z"/></svg>Read<span>G</span></strong>
@@ -31,11 +31,15 @@
 <div id="rows"></div>
 </main>
 <dialog>
-<div class="bar"><button id="close" aria-label="Закрыть" data-icon="close"></button><select aria-label="Глава"></select><button id="spread" aria-label="Две страницы" title="Две страницы">2 стр.</button><button id="zoom" aria-label="Масштаб" data-icon="zoom"></button></div>
+<div class="bar"><button id="close" aria-label="Закрыть" data-icon="close"></button><select aria-label="Глава"></select><button id="spread" aria-label="Две страницы" title="Две страницы">2 стр.</button><div class="magnify">
+<button id="minus" aria-label="Уменьшить">−</button>
+<button id="zoom" title="Вернуть исходный масштаб" aria-label="Сбросить масштаб">100%</button>
+<button id="plus" aria-label="Увеличить">+</button>
+</div></div>
 <div id="stage"><div id="paper"></div><button hidden id="loading"></button></div>
 <div class="bar bottom"><button id="prev" aria-label="Назад" data-icon="left"></button><input type="range" min="1" aria-label="Страница"><output></output><button id="next" aria-label="Далее"></button></div>
 </dialog>
 <script src="manga.js"></script>
 <script src="pages.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=4"></script>
 </body></html>
