@@ -1,7 +1,7 @@
 const manga = {
  title: 'Лунное затмение',
  subtitle: '月蝕   /   Gesshoku',
- status: 'Выходит',
+ status: 'Демо',
  year: 2026,
  age: '16+',
  cover: 'art/cover.webp',
