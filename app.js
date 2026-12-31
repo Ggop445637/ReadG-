@@ -11,12 +11,12 @@ const paths = {
 }
 const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[name]+'"/></svg>'
 document.querySelectorAll('[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon)))
-const {title,subtitle,status:state,year,age,cover,tags,description,chapters}=manga
+const {title,subtitle,status:state,year,country,cover,tags,description,chapters}=manga
 document.title=title+' — ReadG'
 $('.cover').src=cover
 $('h1').textContent=title
 $('#subtitle').textContent=subtitle
-$('#meta').innerHTML='<b>'+state+'</b> · '+year+' · '+age
+$('#meta').innerHTML='<b>'+state+'</b> · '+year+' · '+country
 $('#tags').innerHTML=tags.map(t=>'<span>'+t+'</span>').join('')
 $('p').textContent=description
 $('small').textContent=chapters.length
@@ -44,19 +44,24 @@ try{
 }catch{}
 function home(){
  $('#read').innerHTML=icon('book')+(saved?'Продолжить · Глава '+(c+1):'Начать читать')
+ $('#read').disabled=!chapters[c].pages.length
+ if($('#read').disabled)$('#read').textContent='Главы готовятся'
  $('#order').innerHTML=icon('sort')+(newest?'Сначала новые':'Сначала старые')
  $('#rows').replaceChildren()
  chapters.forEach(({pages,name,date},i)=>{
   const row=document.createElement('button')
   row.className='row'
-  row.innerHTML='<img alt="" src="'+pages[0]+'"><span>Глава '+(i+1)+'<em>'+name+'</em></span><time>'+date+'</time>'+icon('right')
-  row.onclick=()=>openChapter(i,0)
+  row.innerHTML='<img alt="" src="'+(pages[0]||cover)+'"><span>Глава '+(i+1)+'<em>'+name+'</em></span><time>'+date+'</time>'+icon('right')
+  if(!pages.length){
+   row.disabled=true
+   row.innerHTML='<span>Глава '+(i+1)+'<em>Готовится к загрузке</em></span>'
+  }else row.onclick=()=>openChapter(i,0)
   $('#rows')[newest?'prepend':'append'](row)
  })
 }
 home()
 $('#order').onclick=()=>{newest=!newest;home()}
-chapters.forEach(({name},i)=>select.add(new Option('Глава '+(i+1)+' · '+name,i)))
+chapters.forEach(({name},i)=>select.add(new Option('Глава '+(i+1)+(name?' · '+name:''),i)))
 $('#read').onclick=()=>openChapter(c,p)
 function openChapter(i,j){
  if(!dialog.open)dialog.showModal()

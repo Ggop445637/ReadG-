@@ -1,8 +1,8 @@
 *{box-sizing:border-box}
-:root{color-scheme:dark;--base:#0d0d17;--text:#faf9ff;--muted:#c0bed2;--glass:#ffffff0d;--stroke:#dedaff26;--accent:#c6aeff;--shade:#0d0d17ef}
+:root{color-scheme:dark;--base:#0d0d17;--text:#faf9ff;--muted:#c0bed2;--glass:#ffffff0d;--stroke:#dedaff26;--accent:#90efe7;--shade:#0d0d17ef}
 .light{color-scheme:light;--base:#eeeaf9;--text:#211832;--muted:#4b4066;--glass:#ffffff70;--stroke:#57478635;--accent:#6841aa;--shade:#eeeaf9ed}
 body{margin:0;background:var(--base);color:var(--text);font:16px Arial,sans-serif}
-body:before{content:'';position:absolute;inset:0 0 auto;height:710px;z-index:-1;background:linear-gradient(transparent 22%,var(--base) 93%),linear-gradient(90deg,var(--shade),var(--shade) 45%,transparent 84%),url(art/night.webp) 73% center/cover}
+body:before{content:'';position:absolute;inset:0 0 auto;height:710px;z-index:-1;background:linear-gradient(transparent 22%,var(--base) 93%),linear-gradient(90deg,var(--shade),var(--shade) 45%,transparent 84%),radial-gradient(ellipse at 86% 28%,#872c5644,transparent 52%),radial-gradient(ellipse at 28% 12%,#64548666,transparent 55%)}
 header{background:color-mix(in srgb,var(--base) 52%,transparent);backdrop-filter:blur(19px);border-bottom:1px solid var(--stroke)}
 main,nav{width:min(1080px,89%);margin:auto}
 nav,strong,a,button,.actions,#tags,#chapters,h2,.bar,#meta{display:flex;align-items:center}
@@ -27,10 +27,10 @@ h1{font-size:clamp(38px,4.2vw,62px);letter-spacing:-.045em;margin:17px 0 8px;lin
 #subtitle{white-space:pre-wrap;font-size:18px}
 #tags{gap:8px;margin:26px 0 19px;flex-wrap:wrap}
 #tags span{font-size:14px;padding:7px 14px}
-p{max-width:570px;line-height:1.62;font-size:17px;margin:0 0 29px;color:color-mix(in srgb,var(--text) 88%,transparent)}
+p{max-width:690px;line-height:1.62;font-size:16px;margin:0 0 29px;color:color-mix(in srgb,var(--text) 88%,transparent)}
 .actions{gap:12px}
 .actions button{height:54px;min-width:54px}
-#read{background:linear-gradient(115deg,#d2baff,#a987ff);color:#1a102f;font-weight:bold;padding:0 33px;box-shadow:0 6px 26px #9056ff38,inset 0 1px #ffffff66}
+#read{background:linear-gradient(115deg,#a6ffef,#69e0d8);color:#1a102f;font-weight:bold;padding:0 33px;box-shadow:0 6px 26px #43cabb24,inset 0 1px #ffffff66}
 #read:hover{filter:brightness(1.09)}
 #chapters{justify-content:space-between;margin-bottom:18px}
 h2{font-size:30px;gap:12px;margin:0;letter-spacing:-1px}
